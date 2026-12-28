@@ -5,34 +5,46 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
-  id-token: write
 
 concurrency:
   group: whiz-it-pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   publish:
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: master
+          path: source
           persist-credentials: false
-      - uses: actions/configure-pages@v5
-      - name: Stage the self-contained catalogue and optional assets
-        run: |
-          test -s index.html
-          mkdir _site
-          cp index.html _site/
-          if [ -d assets ]; then cp -r assets _site/; fi
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/checkout@v4
         with:
-          path: _site
-      - id: deploy
-        uses: actions/deploy-pages@v5
+          ref: gh-pages
+          path: public
+      - name: Sync catalogue to the approved Pages branch
+        run: |
+          set -euo pipefail
+          test -s source/index.html
+          cp source/index.html public/index.html
+          cd public
+          git add -- index.html
+          if [ -d ../source/assets ]; then
+            mkdir -p assets
+            rsync -a ../source/assets/ assets/
+            git add -- assets
+          fi
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "Publish Whiz IT from $(git -C ../source rev-parse --short HEAD)"
+            git push origin HEAD:gh-pages
+          fi
+      - name: Request Pages rebuild after bot push
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
