@@ -140,7 +140,7 @@ function enquire(r,isDemo=false){
  $('#feedback').textContent='';$('#fallback').hidden=true;form.showModal();form.scrollTop=0;
 }
 bind('askdemo',()=>enquire(null,true));
-$('[data-contact]').forEach(el=>el.onclick=()=>enquire(null));
+document.querySelectorAll('[data-contact]').forEach(el=>el.onclick=()=>enquire(null));
 const to='vivek@whizit.co.in',value=id=>$('#'+id).value.trim();
 function draft(){
  const subject=(demo?'Demo request':'Enquiry')+' — '+(product.value||'WhizIT');
